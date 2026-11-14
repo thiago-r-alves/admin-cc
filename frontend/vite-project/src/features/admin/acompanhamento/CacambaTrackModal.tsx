@@ -26,6 +26,7 @@ type CacambaTrackModalProps = {
   onOpenImage: (url: string) => void;
   onEditEvent: (event: ICacambaTrackEvent) => void;
   onDeleteEvent: (event: ICacambaTrackEvent) => void;
+  onDownloadEvent: (event: ICacambaTrackEvent) => void;
 };
 
 const formatDateTime = (value?: string | null) => {
@@ -98,6 +99,7 @@ export const CacambaTrackModal = ({
   onOpenImage,
   onEditEvent,
   onDeleteEvent,
+  onDownloadEvent,
 }: CacambaTrackModalProps) => {
   const [sortMode, setSortMode] = useState<HistorySortMode>('newest');
   const hasEvents = Boolean(track?.events.length);
@@ -244,6 +246,13 @@ export const CacambaTrackModal = ({
                     </InfoGrid>
 
                     <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="min-h-9 cursor-pointer rounded-ui-md border border-brand bg-brand px-3 py-2 text-[0.78rem] font-black uppercase text-white hover:bg-brand-hover"
+                        onClick={() => onDownloadEvent(event)}
+                      >
+                        Baixar segunda via
+                      </button>
                       <button
                         type="button"
                         className="min-h-9 cursor-pointer rounded-ui-md border border-gray-300 bg-white px-3 py-2 text-[0.78rem] font-black uppercase text-gray-700 hover:border-brand hover:bg-brand-soft hover:text-brand"

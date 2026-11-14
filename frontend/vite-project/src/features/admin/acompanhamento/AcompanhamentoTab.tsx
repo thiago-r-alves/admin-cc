@@ -326,6 +326,31 @@ export const AcompanhamentoTab = ({
     onDeleteCacamba(event._id, event.numero, refreshOpenTrack, { skipRefresh: true });
   };
 
+  const handleDownloadTrackEvent = async (event: ICacambaTrackEvent) => {
+    const historyOrder = event.order;
+    const order = {
+      ...(historyOrder || {
+        _id: event._id,
+        orderNumber: null,
+        clientName: '',
+        type: event.tipo,
+        status: 'pendente' as const,
+      }),
+      contactName: historyOrder?.contactName || '',
+      contactNumber: historyOrder?.contactNumber || '',
+      neighborhood: historyOrder?.neighborhood || '',
+      address: historyOrder?.address || '',
+      addressNumber: historyOrder?.addressNumber || '',
+      priority: 0,
+    };
+    try {
+      const { downloadOrderPdf } = await import('../../../utils/orderPdf');
+      await downloadOrderPdf(order, { individualCacamba: buildCacambaFromTrackEvent(event) });
+    } catch {
+      setTrackError('Não foi possível baixar a segunda via deste registro.');
+    }
+  };
+
   const searchClientHistory = async (clientId: string, clientName?: string) => {
     const normalizedClientId = clientId.trim();
     setClientHistoryOpen(true);
@@ -666,6 +691,7 @@ export const AcompanhamentoTab = ({
         onOpenImage={onOpenImage}
         onEditEvent={handleEditTrackEvent}
         onDeleteEvent={handleDeleteTrackEvent}
+        onDownloadEvent={handleDownloadTrackEvent}
       />
       <ClientHistoryModal
         open={clientHistoryOpen}
