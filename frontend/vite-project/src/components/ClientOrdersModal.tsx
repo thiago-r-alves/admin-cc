@@ -20,6 +20,7 @@ import type { ICacamba, IClosureGroup, OrderType } from '../interfaces';
 import { cn } from '../utils/cn';
 import { twComponent } from '../utils/twComponent';
 import { normalizeBrazilianWhatsAppNumber, normalizeEmailAddress } from '../utils/whatsapp';
+import { apiUrl, authFetch } from '../services/api';
 
 const ModalOverlay = twComponent('div', 'fixed inset-0 z-[1100] flex items-center justify-center bg-gray-900/70 p-4 max-md:p-0');
 const EditCacambaModal = React.lazy(() => import('./EditCacambaModal'));
@@ -323,6 +324,8 @@ const ClientOrdersModal: React.FC<ClientOrdersModalProps> = ({
   const [receiptGroup, setReceiptGroup] = useState<IClosureGroup | null>(null);
   const [receiptRecipientName, setReceiptRecipientName] = useState('');
   const [isDownloadingReceipt, setIsDownloadingReceipt] = useState(false);
+  const [receiptClientNames, setReceiptClientNames] = useState<string[]>([]);
+  const [isReceiptNameFocused, setIsReceiptNameFocused] = useState(false);
   const [editingPixInfoGroup, setEditingPixInfoGroup] = useState<IClosureGroup | null>(null);
   const [editingCacamba, setEditingCacamba] = useState<{
     cacamba: ICacamba;
@@ -331,6 +334,36 @@ const ClientOrdersModal: React.FC<ClientOrdersModalProps> = ({
   const [isReturningCacamba, setIsReturningCacamba] = useState(false);
   const shouldCloseOnMouseUpRef = useRef(false);
   const isHistoryMode = !closureMode;
+  const receiptNameSuggestions = useMemo(
+    () => Array.from(new Set([...receiptClientNames, client.clientName, client.contactName].map((name) => String(name || '').trim()).filter(Boolean))),
+    [client.clientName, client.contactName, receiptClientNames],
+  );
+  const receiptNameOptions = useMemo(
+    () => receiptNameSuggestions.map((name) => ({ value: name, label: name })),
+    [receiptNameSuggestions],
+  );
+  const filteredReceiptNameOptions = useMemo(() => {
+    const query = receiptRecipientName.trim().toLocaleLowerCase();
+    return receiptNameOptions
+      .filter((option) => !query || option.label.toLocaleLowerCase().includes(query))
+      .slice(0, 8);
+  }, [receiptNameOptions, receiptRecipientName]);
+
+  useEffect(() => {
+    if (!receiptGroup) return;
+    let active = true;
+    void authFetch(`${apiUrl}/clients`)
+      .then((response) => response.json())
+      .then((data) => {
+        if (!active) return;
+        const clients = Array.isArray(data) ? data : data?.clients || data?.items || [];
+        setReceiptClientNames(clients.map((item: { clientName?: string }) => item.clientName || '').filter(Boolean));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [receiptGroup]);
   const historyFilters = useMemo<ClientOrdersHistoryFilters>(
     () => ({
       type: historyType,
@@ -1310,13 +1343,33 @@ const ClientOrdersModal: React.FC<ClientOrdersModalProps> = ({
               </div>
               <label className="grid gap-2 text-[0.72rem] font-black uppercase text-gray-600">
                 Nome completo
-                <ReceiptInput
-                  autoFocus
-                  value={receiptRecipientName}
-                  onChange={(event) => setReceiptRecipientName(event.target.value)}
-                  placeholder="Nome completo"
-                  data-testid="closure-receipt-recipient-input"
-                />
+                <div className="relative">
+                  <ReceiptInput
+                    autoFocus
+                    value={receiptRecipientName}
+                    onChange={(event) => setReceiptRecipientName(event.target.value)}
+                    onFocus={() => setIsReceiptNameFocused(true)}
+                    onBlur={() => window.setTimeout(() => setIsReceiptNameFocused(false), 150)}
+                    placeholder="Digite o nome completo..."
+                    data-testid="closure-receipt-recipient-input"
+                    autoComplete="off"
+                  />
+                  {isReceiptNameFocused && filteredReceiptNameOptions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full z-[1300] mt-1 max-h-52 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg">
+                      {filteredReceiptNameOptions.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className="block w-full cursor-pointer rounded px-3 py-2 text-left text-[0.84rem] font-semibold text-gray-700 hover:bg-brand-soft hover:text-brand"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => setReceiptRecipientName(option.value)}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </label>
               <ActionButtonsRow className="justify-end">
                 <SecondaryButton
