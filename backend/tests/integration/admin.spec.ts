@@ -137,11 +137,13 @@ describe('Admin APIs', () => {
         priority: 2,
         cacambaPrice: 180,
         reference: '  Portão azul  ',
+        observation: 'Avisar antes de descarregar.',
       });
     expect(create.status).toBe(201);
     expect(create.body.orderNumber).toBe(1);
     expect(create.body.cacambaPrice).toBe(180);
     expect(create.body.reference).toBe('Portão azul');
+    expect(create.body.observation).toBe('Avisar antes de descarregar.');
 
     const withdrawalCreate = await request(app)
       .post('/orders')
@@ -220,6 +222,104 @@ describe('Admin APIs', () => {
       .delete(`/orders/${create.body._id}`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(del404.status).toBe(404);
+  });
+
+  it('cria pedido com observação e vários anexos e rejeita arquivos que não sejam mídia', async () => {
+    const app = await loadApp();
+    const { admin, driver } = await ensureUsers();
+    const adminToken = signToken(String(admin._id), 'admin');
+    const driverToken = signToken(String(driver._id), 'motorista');
+    const client = await ClientModel.create({
+      clientName: 'Cliente com Anexos',
+      contactName: 'Contato',
+      contactNumber: '11999990000',
+      neighborhood: 'Centro',
+      address: 'Rua Teste',
+      addressNumber: '10',
+    });
+    const payload = {
+      clientId: String(client._id),
+      clientName: client.clientName,
+      type: 'retirada',
+      motorista: String(driver._id),
+      observation: 'Acesso pelo portão lateral.',
+    };
+
+    const create = await request(app)
+      .post('/orders')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .field('payload', JSON.stringify(payload))
+      .attach('observationFiles', Buffer.from('imagem'), { filename: 'frente.jpg', contentType: 'image/jpeg' })
+      .attach('observationFiles', Buffer.from('video'), { filename: 'acesso.mp4', contentType: 'video/mp4' });
+
+    expect(create.status).toBe(201);
+    expect(create.body).toMatchObject({
+      observation: 'Acesso pelo portão lateral.',
+      observationMedia: [
+        { url: expect.stringMatching(/^\/files\//), contentType: 'image/jpeg', originalName: 'frente.jpg' },
+        { url: expect.stringMatching(/^\/files\//), contentType: 'video/mp4', originalName: 'acesso.mp4' },
+      ],
+    });
+
+    const driverOrders = await request(app)
+      .get('/driver/orders')
+      .set('Authorization', `Bearer ${driverToken}`);
+    expect(driverOrders.status).toBe(200);
+    expect(driverOrders.body[0]).toMatchObject({
+      observation: 'Acesso pelo portão lateral.',
+      observationMedia: expect.arrayContaining([
+        expect.objectContaining({ contentType: 'image/jpeg' }),
+        expect.objectContaining({ contentType: 'video/mp4' }),
+      ]),
+    });
+
+    const videoUrl = create.body.observationMedia[1].url;
+    const videoRange = await request(app)
+      .get(videoUrl)
+      .set('Range', 'bytes=1-3');
+    expect(videoRange.status).toBe(206);
+    expect(videoRange.headers['content-range']).toBe('bytes 1-3/5');
+    expect(videoRange.headers['accept-ranges']).toBe('bytes');
+
+    const invalidFile = await request(app)
+      .post('/orders')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .field('payload', JSON.stringify(payload))
+      .attach('observationFiles', Buffer.from('pdf'), { filename: 'documento.pdf', contentType: 'application/pdf' });
+    expect(invalidFile.status).toBe(400);
+  });
+
+  it('persiste segundo email e segundo contato opcionais no cadastro do cliente', async () => {
+    const app = await loadApp();
+    const { admin } = await ensureUsers();
+    const adminToken = signToken(String(admin._id), 'admin');
+    const create = await request(app)
+      .post('/clients')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        clientName: 'Cliente com Segundo Contato',
+        contactName: 'Contato Principal',
+        contactNumber: '11999990000',
+        email2: 'financeiro@example.com',
+        contactName2: 'Contato Financeiro',
+        contactNumber2: '11888880000',
+        neighborhood: 'Centro',
+        address: 'Rua Teste',
+        addressNumber: '10',
+      });
+    expect(create.status).toBe(201);
+    expect(create.body).toMatchObject({
+      email2: 'financeiro@example.com',
+      contactName2: 'Contato Financeiro',
+      contactNumber2: '11888880000',
+    });
+
+    const update = await request(app)
+      .patch(`/clients/${create.body._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ email2: '', contactName2: '', contactNumber2: '' });
+    expect(update.status).toBe(200);
+    expect(update.body).toMatchObject({ email2: '', contactName2: '', contactNumber2: '' });
   });
 
   it('GET /cacambas/track retorna histórico cronológico enriquecido para admin', async () => {

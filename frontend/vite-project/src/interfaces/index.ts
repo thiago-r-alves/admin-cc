@@ -5,6 +5,9 @@ export interface IClient {
   clientName: string;
   cnpjCpf?: string;
   email?: string;
+  email2?: string;
+  contactName2?: string;
+  contactNumber2?: string;
   rgInscricaoEstadual?: string;
   contactName?: string;
   contactNumber?: string;
@@ -177,6 +180,12 @@ export interface IOrder {
   address: string;
   addressNumber: string;
   reference?: string;
+  observation?: string;
+  observationMedia?: Array<{
+    url: string;
+    contentType: string;
+    originalName: string;
+  }>;
   type: OrderType;
   priority: number;
   status: 'pendente' | 'em_andamento' | 'concluido' | 'cancelado';

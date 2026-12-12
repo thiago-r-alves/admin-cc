@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { getBucket, uploadBufferToGridFS } from '../../gridfs';
 import { ClientModel } from '../../models/Client';
 import { ClosureGroupModel } from '../../models/ClosureGroup';
 import { CacambaModel } from '../../models/Cacamba';
@@ -176,7 +177,10 @@ const validatePlannedWithdrawals = async (
   return { ok: true as const, ids: parsed.ids };
 };
 
-export const createOrder = async (payload: Record<string, unknown>) => {
+const MAX_OBSERVATION_FILES = 10;
+const MAX_OBSERVATION_FILE_SIZE = 20 * 1024 * 1024;
+
+export const createOrder = async (payload: Record<string, unknown>, observationFiles: Express.Multer.File[] = []) => {
   const {
     clientId,
     clientName,
@@ -197,6 +201,23 @@ export const createOrder = async (payload: Record<string, unknown>) => {
   } = payload;
 
   if (!clientId) return { status: 400, body: { message: 'clientId é obrigatório' } };
+  if (payload.observation !== undefined && typeof payload.observation !== 'string') {
+    return { status: 400, body: { message: 'Observação deve ser um texto.' } };
+  }
+  if (observationFiles.length > MAX_OBSERVATION_FILES) {
+    return { status: 400, body: { message: `Envie no máximo ${MAX_OBSERVATION_FILES} arquivos na observação.` } };
+  }
+  const invalidMedia = observationFiles.find((file) =>
+    (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) ||
+    file.size <= 0 ||
+    file.size > MAX_OBSERVATION_FILE_SIZE,
+  );
+  if (invalidMedia) {
+    return {
+      status: 400,
+      body: { message: 'A observação aceita apenas imagens e vídeos de até 20 MB por arquivo.' },
+    };
+  }
   if (!type) return { status: 400, body: { message: 'type é obrigatório' } };
   if (!isOrderType(type)) return { status: 400, body: { message: 'type deve ser entrega ou retirada' } };
   const priceValidation = validateCacambaPriceForType(type, cacambaPrice);
@@ -212,38 +233,63 @@ export const createOrder = async (payload: Record<string, unknown>) => {
     .lean();
   const nextOrderNumber = (last?.orderNumber ?? 0) + 1;
 
-  const order = await OrderModel.create({
-    clientId,
-    clientName,
-    cnpjCpf: cnpjCpf || '',
-    city: city || '',
-    cep: cep || '',
-    contactName,
-    contactNumber,
-    neighborhood,
-    address,
-    addressNumber,
-    reference: reference || '',
-    type,
-    priority: mapPriority(priority),
-    motorista: motorista || null,
-    orderNumber: nextOrderNumber,
-    placa: placa || '',
-    ...(typeof priceValidation.value === 'number' ? { cacambaPrice: priceValidation.value } : {}),
-    ...(plannedWithdrawalValidation.ids.length
-      ? { plannedWithdrawalCacambaIds: plannedWithdrawalValidation.ids }
-      : {}),
-  });
+  const uploadedFileIds: ObjectId[] = [];
+  let createdOrderId: string | null = null;
+  try {
+    const observationMedia = [];
+    for (const [index, file] of observationFiles.entries()) {
+      const originalName = String(file.originalname || `arquivo-${index + 1}`)
+        .replace(/[\\/]/g, '_')
+        .slice(0, 160);
+      const fileId = await uploadBufferToGridFS(
+        file.buffer,
+        `pedido-${nextOrderNumber}-observacao-${index + 1}-${originalName}`,
+        file.mimetype,
+      );
+      uploadedFileIds.push(fileId);
+      observationMedia.push({ url: `/files/${fileId}`, contentType: file.mimetype, originalName });
+    }
 
-  const populated = await OrderModel.findById(order._id)
-    .select('+cacambaPrice')
-    .populate('motorista')
-    .populate('cacambas')
-    .lean();
+    const order = await OrderModel.create({
+      clientId,
+      clientName,
+      cnpjCpf: cnpjCpf || '',
+      city: city || '',
+      cep: cep || '',
+      contactName,
+      contactNumber,
+      neighborhood,
+      address,
+      addressNumber,
+      reference: reference || '',
+      observation: String(payload.observation || '').trim(),
+      observationMedia,
+      type,
+      priority: mapPriority(priority),
+      motorista: motorista || null,
+      orderNumber: nextOrderNumber,
+      placa: placa || '',
+      ...(typeof priceValidation.value === 'number' ? { cacambaPrice: priceValidation.value } : {}),
+      ...(plannedWithdrawalValidation.ids.length
+        ? { plannedWithdrawalCacambaIds: plannedWithdrawalValidation.ids }
+        : {}),
+    });
+    createdOrderId = String(order._id);
 
-  emitOrdersUpdated();
+    const populated = await OrderModel.findById(order._id)
+      .select('+cacambaPrice')
+      .populate('motorista')
+      .populate('cacambas')
+      .lean();
 
-  return { status: 201, body: populated };
+    emitOrdersUpdated();
+
+    return { status: 201, body: populated };
+  } catch (error) {
+    if (createdOrderId) await OrderModel.findByIdAndDelete(createdOrderId).catch(() => undefined);
+    await Promise.allSettled(uploadedFileIds.map((id) => getBucket().delete(id)));
+    throw error;
+  }
 };
 
 export const listOrders = async () => {

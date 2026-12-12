@@ -15,6 +15,12 @@ export interface IDeliveryProof {
   reusedAt?: Date;
 }
 
+export interface IOrderObservationMedia {
+  url: string;
+  contentType: string;
+  originalName: string;
+}
+
 export interface IOrder extends Document {
   orderNumber: number;
   clientName: string; // Manter para referência rápida, mas não obrigatório no schema
@@ -24,6 +30,8 @@ export interface IOrder extends Document {
   address: string;
   addressNumber: string;
   reference?: string;
+  observation?: string;
+  observationMedia?: IOrderObservationMedia[];
   type: 'entrega' | 'retirada';
   status: 'pendente' | 'em_andamento' | 'concluido' | 'cancelado';
   motorista?: mongoose.Types.ObjectId;
@@ -62,6 +70,15 @@ const DeliveryProofSchema = new Schema<IDeliveryProof>(
   { _id: false },
 );
 
+const OrderObservationMediaSchema = new Schema<IOrderObservationMedia>(
+  {
+    url: { type: String, required: true, trim: true },
+    contentType: { type: String, required: true, trim: true },
+    originalName: { type: String, required: true, trim: true },
+  },
+  { _id: false },
+);
+
 const OrderSchema: Schema = new Schema<IOrder>({
   orderNumber: { type: Number, unique: true },
   // Campos que virão do cliente (não são mais obrigatórios no pedido)
@@ -75,6 +92,8 @@ const OrderSchema: Schema = new Schema<IOrder>({
   address: { type: String, trim: true, default: '' },
   addressNumber: { type: String, default: '' },
   reference: { type: String, trim: true, default: '' },
+  observation: { type: String, trim: true, default: '' },
+  observationMedia: { type: [OrderObservationMediaSchema], default: [] },
   placa: { type: String, required: false, trim: true, default: '' },
   cacambaPrice: { type: Number, min: 0, required: false, select: false },
 

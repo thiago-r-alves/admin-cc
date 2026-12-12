@@ -181,6 +181,8 @@ const SearchIcon = () => (
 
 const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ onClose, onOrderCreated, drivers, initialPreset }) => {
   const isPresetWithdrawal = initialPreset?.mode === 'withdrawal';
+  const maxObservationFiles = 10;
+  const maxObservationFileSize = 20 * 1024 * 1024;
   const [SelectComponent, setSelectComponent] = useState<SelectComponentType | null>(null);
   const [clients, setClients] = useState<IClient[]>([]);
   const [cities, setCities] = useState<ICity[]>([]);
@@ -192,6 +194,9 @@ const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ onClose, onOrderCre
     initialPreset ? formFromPreset(initialPreset) : emptyForm,
   );
   const [error, setError] = useState('');
+  const [observation, setObservation] = useState('');
+  const [observationFiles, setObservationFiles] = useState<File[]>([]);
+  const [observationFilesError, setObservationFilesError] = useState('');
   const [isFetchingCep, setIsFetchingCep] = useState(false);
   const fallbackClientSelectRef = useRef<HTMLSelectElement>(null);
   const lastCepRef = useRef<string>('');
@@ -369,14 +374,7 @@ const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ onClose, onOrderCre
       return;
     }
 
-    const token = localStorage.getItem('token');
-    const response = await fetch(`${apiUrl}/orders`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+    const payload = {
         clientId: selectedClientId,
         clientName: form.clientName,
         cnpjCpf: form.cnpjCpf,
@@ -394,17 +392,56 @@ const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ onClose, onOrderCre
         motorista: form.motorista || undefined,
         ...(Number.isFinite(parsedCacambaPrice) && parsedCacambaPrice > 0 ? { cacambaPrice: parsedCacambaPrice } : {}),
         ...(isPresetWithdrawal ? { plannedWithdrawalCacambaIds: initialPreset?.plannedWithdrawalCacambaIds || [] } : {}),
-      }),
-    });
-
-    if (response.ok) {
-      onOrderCreated();
-      onClose();
-      return;
+        observation: observation.trim(),
+      };
+    const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    let requestBody: BodyInit = JSON.stringify(payload);
+    if (observationFiles.length > 0) {
+      const formData = new FormData();
+      formData.append('payload', JSON.stringify(payload));
+      observationFiles.forEach((file) => formData.append('observationFiles', file));
+      requestBody = formData;
     }
 
-    const errorData = await response.json();
-    setError(errorData.message || 'Erro ao criar pedido.');
+    try {
+      const response = await fetch(`${apiUrl}/orders`, {
+        method: 'POST',
+        headers,
+        body: requestBody,
+      });
+
+      if (response.ok) {
+        onOrderCreated();
+        onClose();
+        return;
+      }
+
+      const errorData = await response.json();
+      setError(errorData.message || 'Erro ao criar pedido.');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Erro ao criar pedido.');
+    }
+  };
+
+  const handleObservationFilesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (selectedFiles.length === 0) return;
+    if (selectedFiles.length > maxObservationFiles) {
+      setObservationFilesError(`Selecione no máximo ${maxObservationFiles} arquivos.`);
+      return;
+    }
+    const invalidFile = selectedFiles.find((file) =>
+      (!file.type.startsWith('image/') && !file.type.startsWith('video/')) ||
+      file.size === 0 ||
+      file.size > maxObservationFileSize,
+    );
+    if (invalidFile) {
+      setObservationFilesError('Envie somente imagens e vídeos com até 20 MB cada.');
+      return;
+    }
+    setObservationFilesError('');
+    setObservationFiles(selectedFiles);
   };
 
   const onlyDigits = (s: string) => s.replace(/\D/g, '');
@@ -772,6 +809,55 @@ const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ onClose, onOrderCre
                           </MapPlaceholder>
                         )}
                       </MapFrameWrap>
+                    </Field>
+                  </FieldGrid>
+                </FormSection>
+
+                <FormSection className="col-span-2 max-[860px]:col-span-1">
+                  <SectionTitle>Observação</SectionTitle>
+                  <FieldGrid>
+                    <Field $span={2}>
+                      <Label htmlFor="order-observation">Observação (opcional)</Label>
+                      <textarea
+                        id="order-observation"
+                        data-testid="order-observation"
+                        value={observation}
+                        onChange={(event) => setObservation(event.target.value)}
+                        placeholder="Adicione informações importantes para o motorista..."
+                        rows={4}
+                        className={`${fieldClass} min-h-24 resize-y`}
+                      />
+                    </Field>
+                    <Field $span={2}>
+                      <Label htmlFor="order-observation-files">Imagens ou vídeos (opcional)</Label>
+                      <input
+                        id="order-observation-files"
+                        data-testid="order-observation-files"
+                        type="file"
+                        accept="image/*,video/*"
+                        multiple
+                        onChange={handleObservationFilesChange}
+                        className={`${fieldClass} h-auto cursor-pointer file:mr-3 file:cursor-pointer file:rounded-ui-sm file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:font-bold file:text-brand`}
+                      />
+                      <FetchingHint>Até {maxObservationFiles} arquivos, com no máximo 20 MB cada.</FetchingHint>
+                      {observationFilesError && <ErrorMessage role="alert">{observationFilesError}</ErrorMessage>}
+                      {observationFiles.length > 0 && (
+                        <ul className="mt-2 grid gap-2 p-0">
+                          {observationFiles.map((file, index) => (
+                            <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 rounded-ui-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">
+                              <span className="min-w-0 break-all">{file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB</span>
+                              <button
+                                type="button"
+                                aria-label={`Remover ${file.name}`}
+                                onClick={() => setObservationFiles((files) => files.filter((_, fileIndex) => fileIndex !== index))}
+                                className="flex-none cursor-pointer rounded-ui-sm border border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-700 hover:border-brand hover:text-brand"
+                              >
+                                Remover
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </Field>
                   </FieldGrid>
                 </FormSection>

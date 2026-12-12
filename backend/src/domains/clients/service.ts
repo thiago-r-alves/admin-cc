@@ -22,7 +22,7 @@ import {
 } from '../closures/helpers';
 import { buildOrderClientSnapshot } from '../orders/helpers';
 
-const CLIENT_SELECT = 'clientName contactName contactNumber neighborhood address addressNumber reference cnpjCpf email rgInscricaoEstadual city cep createdAt updatedAt';
+const CLIENT_SELECT = 'clientName contactName contactNumber contactName2 contactNumber2 neighborhood address addressNumber reference cnpjCpf email email2 rgInscricaoEstadual city cep createdAt updatedAt';
 const ORDER_SELECT = '_id orderNumber clientId clientName contactName contactNumber neighborhood address addressNumber reference type priority status motorista cacambas createdAt updatedAt cnpjCpf city cep placa';
 const CACAMBA_SELECT = '_id numero tipo paymentStatus closureGroupId contentType price imageUrl orderId local createdAt horaServicoDigitos';
 
@@ -47,8 +47,8 @@ const buildClientSearchQuery = (value: unknown) => {
   const pattern = new RegExp(escapeRegExp(q), 'i');
   return {
     $or: [
-      'clientName', 'cnpjCpf', 'email', 'rgInscricaoEstadual', 'address', 'addressNumber',
-      'neighborhood', 'city', 'cep', 'contactName', 'contactNumber',
+      'clientName', 'cnpjCpf', 'email', 'email2', 'rgInscricaoEstadual', 'address', 'addressNumber',
+      'neighborhood', 'city', 'cep', 'contactName', 'contactNumber', 'contactName2', 'contactNumber2',
     ].map((field) => ({ [field]: pattern })),
   };
 };
@@ -293,6 +293,9 @@ export const createClient = async (payload: Record<string, unknown>) =>
     reference: payload.reference || '',
     cnpjCpf: payload.cnpjCpf || '',
     email: payload.email || '',
+    email2: payload.email2 || '',
+    contactName2: payload.contactName2 || '',
+    contactNumber2: payload.contactNumber2 || '',
     rgInscricaoEstadual: payload.rgInscricaoEstadual || '',
     city: payload.city || '',
     cep: payload.cep || '',
@@ -310,6 +313,9 @@ export const updateClient = async (id: string, payload: Record<string, unknown>)
     'reference',
     'cnpjCpf',
     'email',
+    'email2',
+    'contactName2',
+    'contactNumber2',
     'rgInscricaoEstadual',
     'city',
     'cep',

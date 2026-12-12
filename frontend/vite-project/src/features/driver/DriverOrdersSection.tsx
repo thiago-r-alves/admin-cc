@@ -1,5 +1,6 @@
 import type { ICacamba, IOrder, OrderType } from '../../interfaces';
 import CacambaList from '../../components/CacambaList';
+import { apiUrl } from '../../services/api';
 import { driverOrderTypeLabels } from './driver.constants';
 import {
   ActionRow,
@@ -55,6 +56,8 @@ export const DriverOrdersSection = ({
         const cacambaCount = order.cacambas?.length ?? 0;
         const fullAddress = `${order.address}, ${order.addressNumber} - ${order.neighborhood} - ${order.city || ''} - CEP ${order.cep || ''}`;
         const reference = order.reference?.trim();
+        const observation = order.observation?.trim();
+        const observationMedia = order.observationMedia || [];
         const actionLabel = order.type === 'entrega' ? 'Registrar entrega' : 'Registrar retirada';
 
         return (
@@ -85,6 +88,40 @@ export const DriverOrdersSection = ({
                   <InfoValue><strong>{order.contactName}</strong><br />{order.contactNumber}</InfoValue>
                 </InfoBlock>
               </InfoGrid>
+
+              {(observation || observationMedia.length > 0) && (
+                <CacambaSection className="mt-4 rounded-ui-md border border-amber-200 bg-amber-50/60 p-4">
+                  <h3 className="m-0 mb-2 text-sm font-black uppercase text-gray-800">Observação do pedido</h3>
+                  {observation && <p className="m-0 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">{observation}</p>}
+                  {observationMedia.length > 0 && (
+                    <div className="mt-3 grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
+                      {observationMedia.map((media, index) => {
+                        const mediaUrl = media.url.startsWith('http') ? media.url : `${apiUrl}${media.url}`;
+                        const name = media.originalName || `Anexo ${index + 1}`;
+                        if (media.contentType.startsWith('video/')) {
+                          return (
+                            <div key={`${media.url}-${index}`} className="grid min-w-0 gap-1">
+                              <video src={mediaUrl} controls preload="metadata" aria-label={name} className="max-h-64 w-full rounded-ui-md border border-gray-300 bg-black" />
+                              <span className="break-all text-xs font-semibold text-gray-600">{name}</span>
+                            </div>
+                          );
+                        }
+                        if (media.contentType.startsWith('image/')) {
+                          return (
+                            <div key={`${media.url}-${index}`} className="grid min-w-0 gap-1">
+                              <button type="button" className="w-fit max-w-full cursor-pointer border-0 bg-transparent p-0" onClick={() => onOpenImage(mediaUrl)}>
+                                <img src={mediaUrl} alt={name} className="max-h-64 max-w-full rounded-ui-md border border-gray-300 object-contain" />
+                              </button>
+                              <span className="break-all text-xs font-semibold text-gray-600">{name}</span>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })}
+                    </div>
+                  )}
+                </CacambaSection>
+              )}
 
               <ActionRow>
                 <CacambaButton

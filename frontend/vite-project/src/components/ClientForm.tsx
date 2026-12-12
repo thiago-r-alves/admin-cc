@@ -77,11 +77,14 @@ const ClientForm: React.FC<Props> = ({ onSubmit, onCancel, initialData }) => {
     clientName: '',
     cnpjCpf: '',
     email: '',
+    email2: '',
     rgInscricaoEstadual: '',
     city: '',
     cep: '',
     contactName: '',
     contactNumber: '',
+    contactName2: '',
+    contactNumber2: '',
     neighborhood: '',
     address: '',
     addressNumber: '',
@@ -169,11 +172,14 @@ const ClientForm: React.FC<Props> = ({ onSubmit, onCancel, initialData }) => {
       clientName: initialData.clientName || '',
       cnpjCpf: initialData.cnpjCpf || '',
       email: initialData.email || '',
+      email2: initialData.email2 || '',
       rgInscricaoEstadual: initialData.rgInscricaoEstadual || '',
       city: initialData.city || '',
       cep: initialData.cep || '',
       contactName: initialData.contactName || '',
       contactNumber: initialData.contactNumber || '',
+      contactName2: initialData.contactName2 || '',
+      contactNumber2: initialData.contactNumber2 || '',
       neighborhood: initialData.neighborhood || '',
       address: initialData.address || '',
       addressNumber: initialData.addressNumber || '',
@@ -323,6 +329,19 @@ const ClientForm: React.FC<Props> = ({ onSubmit, onCancel, initialData }) => {
                       value={formData.email}
                       onChange={handleChange}
                       placeholder="cliente@email.com"
+                    />
+                  </UIField>
+                </GridField>
+
+                <GridField>
+                  <UIField label="Segundo e-mail (opcional)" htmlFor="email2">
+                    <TextInput
+                      id="email2"
+                      name="email2"
+                      type="email"
+                      value={formData.email2}
+                      onChange={handleChange}
+                      placeholder="outro@email.com"
                     />
                   </UIField>
                 </GridField>
@@ -515,6 +534,32 @@ const ClientForm: React.FC<Props> = ({ onSubmit, onCancel, initialData }) => {
                       onChange={handleChange}
                       placeholder="(00) 00000-0000"
                       required
+                    />
+                  </UIField>
+                </GridField>
+
+                <GridField>
+                  <UIField label="Nome do Segundo Contato (opcional)" htmlFor="contactName2">
+                    <TextInput
+                      id="contactName2"
+                      name="contactName2"
+                      type="text"
+                      value={formData.contactName2}
+                      onChange={handleChange}
+                      placeholder="Nome do segundo responsável"
+                    />
+                  </UIField>
+                </GridField>
+
+                <GridField>
+                  <UIField label="Numero do Segundo Contato (opcional)" htmlFor="contactNumber2">
+                    <TextInput
+                      id="contactNumber2"
+                      name="contactNumber2"
+                      type="text"
+                      value={formData.contactNumber2}
+                      onChange={handleChange}
+                      placeholder="(00) 00000-0000"
                     />
                   </UIField>
                 </GridField>

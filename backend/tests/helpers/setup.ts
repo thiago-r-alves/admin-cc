@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Readable } from 'node:stream';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest';
 import { clearQueryCacheForTests } from '../../src/shared/queryCache';
@@ -26,22 +27,28 @@ vi.mock('../../src/utils/image', async () => {
 
 vi.mock('../../src/gridfs', async () => {
   const actual = await vi.importActual<typeof import('../../src/gridfs')>('../../src/gridfs');
-  const files = new Map<string, Buffer>();
+  const files = new Map<string, { buffer: Buffer; contentType: string }>();
   return {
     ...actual,
-    uploadBufferToGridFS: vi.fn(async (buffer: Buffer) => {
+    uploadBufferToGridFS: vi.fn(async (buffer: Buffer, _filename?: string, contentType = 'application/octet-stream') => {
       const id = new mongoose.Types.ObjectId();
-      files.set(id.toString(), buffer);
+      files.set(id.toString(), { buffer, contentType });
       return id;
     }),
     getBucket: vi.fn(() => ({
       find: ({ _id }: { _id: mongoose.Types.ObjectId }) => ({
-        toArray: async () => (files.has(_id.toString()) ? [{ _id, contentType: 'image/webp' }] : []),
+        toArray: async () => {
+          const file = files.get(_id.toString());
+          return file ? [{ _id, contentType: file.contentType, length: file.buffer.length }] : [];
+        },
       }),
-      openDownloadStream: () => {
-        throw new Error('not-implemented-in-tests');
+      openDownloadStream: (id: mongoose.Types.ObjectId, options?: { start?: number; end?: number }) => {
+        const file = files.get(id.toString());
+        if (!file) throw new Error('not-found-in-tests');
+        const buffer = options ? file.buffer.subarray(options.start || 0, options.end) : file.buffer;
+        return Readable.from([buffer]);
       },
-      delete: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn(async (id: mongoose.Types.ObjectId) => { files.delete(id.toString()); }),
     })),
   };
 });

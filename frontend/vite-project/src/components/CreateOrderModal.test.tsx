@@ -77,7 +77,8 @@ describe('CreateOrderModal', () => {
           );
         }
         if (url.includes('/orders')) {
-          return new Response(JSON.stringify({ _id: 'order-1', ...(init?.body ? JSON.parse(String(init.body)) : {}) }), {
+          const payload = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+          return new Response(JSON.stringify({ _id: 'order-1', ...payload }), {
             status: 201,
             headers: { 'Content-Type': 'application/json' },
           });
@@ -149,6 +150,53 @@ describe('CreateOrderModal', () => {
         cacambaPrice: 250,
       }),
     );
+  });
+
+  it('envia observação e vários arquivos de imagem e vídeo juntos', async () => {
+    const onOrderCreated = vi.fn();
+    render(<CreateOrderModal onClose={vi.fn()} onOrderCreated={onOrderCreated} drivers={drivers} />);
+
+    fireEvent.change(await screen.findByLabelText('Digite nome, CPF ou CNPJ...'), {
+      target: { value: client._id },
+    });
+    fireEvent.click(screen.getByTestId('order-type-retirada'));
+    fireEvent.change(screen.getByTestId('order-observation'), {
+      target: { value: 'Avisar antes de descarregar.' },
+    });
+    const photo = new File(['foto'], 'obra.jpg', { type: 'image/jpeg' });
+    const video = new File(['video'], 'acesso.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByTestId('order-observation-files'), {
+      target: { files: [photo, video] },
+    });
+    expect(screen.getByText(/obra\.jpg/)).toBeInTheDocument();
+    expect(screen.getByText(/acesso\.mp4/)).toBeInTheDocument();
+    submitCreateOrderForm();
+
+    await waitFor(() => expect(onOrderCreated).toHaveBeenCalledTimes(1));
+    const ordersCall = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(([url]) =>
+      String(url).includes('/orders'),
+    );
+    const body = ordersCall?.[1]?.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    expect(JSON.parse(String(body.get('payload')))).toEqual(expect.objectContaining({
+      observation: 'Avisar antes de descarregar.',
+      type: 'retirada',
+    }));
+    expect(body.getAll('observationFiles')).toHaveLength(2);
+  });
+
+  it('rejeita arquivo que não seja imagem ou vídeo na observação', async () => {
+    render(<CreateOrderModal onClose={vi.fn()} onOrderCreated={vi.fn()} drivers={drivers} />);
+    fireEvent.change(await screen.findByLabelText('Digite nome, CPF ou CNPJ...'), {
+      target: { value: client._id },
+    });
+    const document = new File(['pdf'], 'documento.pdf', { type: 'application/pdf' });
+
+    fireEvent.change(await screen.findByTestId('order-observation-files'), {
+      target: { files: [document] },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Envie somente imagens e vídeos');
   });
 
   it('carrega cidades dinamicas no campo de cidade', async () => {

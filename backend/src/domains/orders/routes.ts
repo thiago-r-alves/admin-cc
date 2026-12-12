@@ -1,5 +1,6 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { authenticateToken, isAdmin } from '../../shared/auth';
+import { upload } from '../../shared/upload';
 import {
   changeOrderClient,
   correctPendingOrder,
@@ -16,9 +17,32 @@ const invalidateOnSuccess = (status: number) => {
 
 export const ordersRouter = Router();
 
-ordersRouter.post('/orders', authenticateToken, isAdmin, async (req, res) => {
+const uploadObservationFiles: RequestHandler = (req, res, next) => {
+  upload.array('observationFiles', 10)(req, res, (error) => {
+    if (!error) return next();
+    const code = (error as { code?: string }).code;
+    const status = code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    const message = code === 'LIMIT_FILE_SIZE'
+      ? 'Cada arquivo da observação pode ter no máximo 20 MB.'
+      : code === 'LIMIT_FILE_COUNT'
+        ? 'Envie no máximo 10 arquivos na observação.'
+        : 'Não foi possível receber os arquivos da observação.';
+    return res.status(status).json({ message });
+  });
+};
+
+ordersRouter.post('/orders', authenticateToken, isAdmin, uploadObservationFiles, async (req, res) => {
   try {
-    const result = await createOrder(req.body);
+    let payload = req.body as Record<string, unknown>;
+    if (typeof req.body?.payload === 'string') {
+      try {
+        payload = JSON.parse(req.body.payload) as Record<string, unknown>;
+      } catch {
+        return res.status(400).json({ message: 'Dados do pedido inválidos.' });
+      }
+    }
+    const files = Array.isArray(req.files) ? req.files as Express.Multer.File[] : [];
+    const result = await createOrder(payload, files);
     invalidateOnSuccess(result.status);
     return res.status(result.status).json(result.body);
   } catch (error) {

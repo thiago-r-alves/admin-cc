@@ -98,6 +98,19 @@ const ClientList: React.FC<ClientListProps> = ({
                   <MailIcon />
                   {client.email || '-'}
                 </span>
+                {(client.contactName2 || client.contactNumber2) && (
+                  <span className={metaItemClass}>
+                    <UserIcon />
+                    {client.contactName2 || 'Segundo contato'}
+                    {client.contactNumber2 ? ` · ${client.contactNumber2}` : ''}
+                  </span>
+                )}
+                {client.email2 && (
+                  <span className={metaItemClass}>
+                    <MailIcon />
+                    {client.email2}
+                  </span>
+                )}
               </div>
 
               <div className="mt-[0.28rem] flex flex-wrap items-center gap-5">

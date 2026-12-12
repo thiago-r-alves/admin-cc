@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { IOrder } from '../../interfaces';
+import { apiUrl } from '../../services/api';
 import { DriverOrdersSection } from './DriverOrdersSection';
 
 const baseOrder: IOrder = {
@@ -34,6 +35,44 @@ const renderOrders = (order: IOrder, onOpenRoute = vi.fn()) =>
   );
 
 describe('DriverOrdersSection referência', () => {
+  it('exibe a observação, imagens e vídeos anexados ao pedido', () => {
+    const onOpenImage = vi.fn();
+    render(
+      <DriverOrdersSection
+        orders={[{
+          ...baseOrder,
+          observation: 'Avisar antes de descarregar.\nEntrada pelos fundos.',
+          observationMedia: [
+            { url: '/files/photo-id', contentType: 'image/jpeg', originalName: 'frente.jpg' },
+            { url: '/files/video-id', contentType: 'video/mp4', originalName: 'acesso.mp4' },
+          ],
+        }]}
+        onOpenRoute={vi.fn()}
+        onCompleteOrder={vi.fn()}
+        onAddCacamba={vi.fn()}
+        onOpenImage={onOpenImage}
+        onEditCacamba={vi.fn()}
+        onDeleteCacamba={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Observação do pedido')).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'Avisar antes de descarregar.\nEntrada pelos fundos.')).toBeInTheDocument();
+    const image = screen.getByAltText('frente.jpg');
+    expect(image).toHaveAttribute('src', `${apiUrl}/files/photo-id`);
+    fireEvent.click(image);
+    expect(onOpenImage).toHaveBeenCalledWith(`${apiUrl}/files/photo-id`);
+    const video = document.querySelector('video');
+    expect(video).toHaveAttribute('src', `${apiUrl}/files/video-id`);
+    expect(video).toHaveAttribute('controls');
+    expect(screen.getByText('acesso.mp4')).toBeInTheDocument();
+  });
+
+  it('oculta seção de observação quando não há texto nem anexos', () => {
+    renderOrders(baseOrder);
+    expect(screen.queryByText('Observação do pedido')).not.toBeInTheDocument();
+  });
+
   it('mostra a referência separada do endereço e mantém apenas os campos do endereço na rota', () => {
     const onOpenRoute = vi.fn();
     renderOrders({ ...baseOrder, reference: '  Portão azul, ao lado da padaria.  ' }, onOpenRoute);

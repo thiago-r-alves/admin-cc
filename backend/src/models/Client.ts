@@ -11,6 +11,9 @@ export interface IClient extends Document {
   reference?: string;
   cnpjCpf?: string;
   email?: string;
+  email2?: string;
+  contactName2?: string;
+  contactNumber2?: string;
   rgInscricaoEstadual?: string;
   city?: string;
   cep?: string; // ADICIONADO
@@ -27,6 +30,9 @@ const ClientSchema: Schema = new Schema<IClient>({
   reference: { type: String, trim: true, default: '' },
   cnpjCpf: { type: String, trim: true, default: '' },
   email: { type: String, trim: true, default: '' },
+  email2: { type: String, trim: true, default: '' },
+  contactName2: { type: String, trim: true, default: '' },
+  contactNumber2: { type: String, trim: true, default: '' },
   rgInscricaoEstadual: { type: String, trim: true, default: '' },
   city: { type: String, trim: true, default: '' },
   cep: { type: String, trim: true, default: '' }, // ADICIONADO
