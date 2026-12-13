@@ -124,6 +124,22 @@ export interface ICacambaTrackResponse {
   events: ICacambaTrackEvent[];
 }
 
+export interface IMaintenanceEvent {
+  _id: string;
+  type: 'initial' | 'entrada' | 'saida';
+  quantity: number;
+  numbers: string[];
+  createdAt: string;
+  createdBy?: string;
+}
+
+export interface IMaintenanceInventory {
+  total: number;
+  unidentifiedCount: number;
+  activeNumbers: string[];
+  events: IMaintenanceEvent[];
+}
+
 export interface IClosureGroup {
   _id: string;
   clientId: string;

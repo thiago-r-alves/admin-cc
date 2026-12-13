@@ -7,7 +7,8 @@ export type AdminTab =
   | 'clientes'
   | 'fechamento'
   | 'faturamento'
-  | 'motoristas';
+  | 'motoristas'
+  | 'manutencao';
 
 export type SidebarIconName = AdminTab | 'sair' | 'menu';
 

@@ -12,6 +12,7 @@ export const sidebarItems: Array<{ key: AdminTab; label: string }> = [
   { key: 'faturamento', label: 'Faturamento' },
   { key: 'acompanhamentos', label: 'Acompanhamentos' },
   { key: 'motoristas', label: 'Motoristas' },
+  { key: 'manutencao', label: 'Manutenção' },
 ];
 
 export const typeLabels: Record<IOrder['type'], string> = {

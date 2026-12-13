@@ -8,6 +8,7 @@ import { clientsRouter } from '../domains/clients/routes';
 import { closuresRouter } from '../domains/closures/routes';
 import { driversRouter } from '../domains/drivers/routes';
 import { filesRouter } from '../domains/files/routes';
+import { maintenanceRouter } from '../domains/maintenance/routes';
 import { ordersRouter } from '../domains/orders/routes';
 import { pushRouter } from '../domains/push/routes';
 
@@ -26,6 +27,7 @@ export const createApp = () => {
   app.use(cacambasRouter);
   app.use(closuresRouter);
   app.use(filesRouter);
+  app.use(maintenanceRouter);
   app.use(pushRouter);
 
   return app;

@@ -46,6 +46,7 @@ import { DriversTab } from '../features/admin/drivers/DriversTab';
 import { OrdersTab } from '../features/admin/orders/OrdersTab';
 import { AcompanhamentoTab } from '../features/admin/acompanhamento/AcompanhamentoTab';
 import { PendingWithdrawalsTab } from '../features/admin/withdrawals/PendingWithdrawalsTab';
+import { MaintenanceTab } from '../features/admin/maintenance/MaintenanceTab';
 import { AdminOrderCard } from '../features/admin/orders/AdminOrderCard';
 
 // ==========================================================
@@ -331,6 +332,10 @@ const AdminPage: React.FC = () => {
               onOpenWithdrawalOrder={handleOpenWithdrawalOrder}
               renderCompletedCacambas={renderCompletedCacambas}
             />
+          )}
+
+          {activeTab === 'manutencao' && (
+            <MaintenanceTab authenticatedFetch={authenticatedFetch} />
           )}
 
           {activeTab === 'acompanhamentos' && (
