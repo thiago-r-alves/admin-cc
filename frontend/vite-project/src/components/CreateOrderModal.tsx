@@ -394,13 +394,15 @@ const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ onClose, onOrderCre
         ...(isPresetWithdrawal ? { plannedWithdrawalCacambaIds: initialPreset?.plannedWithdrawalCacambaIds || [] } : {}),
         observation: observation.trim(),
       };
-    const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const headers: Record<string, string> = { Authorization: `Bearer ${localStorage.getItem('token')}` };
     let requestBody: BodyInit = JSON.stringify(payload);
     if (observationFiles.length > 0) {
       const formData = new FormData();
       formData.append('payload', JSON.stringify(payload));
       observationFiles.forEach((file) => formData.append('observationFiles', file));
       requestBody = formData;
+    } else {
+      headers['Content-Type'] = 'application/json';
     }
 
     try {
