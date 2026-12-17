@@ -52,3 +52,17 @@ export const AddButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> 
     {...props}
   />
 );
+
+export const PdfButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ className, ...props }) => (
+  <button
+    className={cn(
+      'min-h-[43px] flex-none whitespace-nowrap rounded-ui-md border border-brand-border bg-white px-4 py-3 text-[0.82rem] font-black uppercase text-brand hover:border-brand hover:bg-brand-soft disabled:cursor-wait disabled:opacity-60 max-[720px]:w-full',
+      className,
+    )}
+    {...props}
+  />
+);
+
+export const ToolbarActions: React.FC<DivProps> = ({ className, ...props }) => (
+  <div className={cn('flex flex-wrap gap-[0.6rem] max-[720px]:w-full', className)} {...props} />
+);

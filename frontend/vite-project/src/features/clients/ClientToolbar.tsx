@@ -1,18 +1,22 @@
 import {
   AddButton,
+  PdfButton,
   SearchIcon,
   SearchInput,
   SearchWrap,
   Toolbar,
+  ToolbarActions,
 } from './client.styles';
 
 type ClientToolbarProps = {
   search: string;
   onSearchChange: (value: string) => void;
   onAddClient: () => void;
+  onGenerateCnpjPdf: () => void;
+  generatingCnpjPdf: boolean;
 };
 
-export const ClientToolbar = ({ search, onSearchChange, onAddClient }: ClientToolbarProps) => (
+export const ClientToolbar = ({ search, onSearchChange, onAddClient, onGenerateCnpjPdf, generatingCnpjPdf }: ClientToolbarProps) => (
   <Toolbar>
     <SearchWrap>
       <SearchIcon aria-hidden="true">
@@ -30,8 +34,18 @@ export const ClientToolbar = ({ search, onSearchChange, onAddClient }: ClientToo
       />
     </SearchWrap>
 
-    <AddButton data-testid="clients-add-button" onClick={onAddClient}>
-      + Adicionar Cliente
-    </AddButton>
+    <ToolbarActions>
+      <PdfButton
+        type="button"
+        data-testid="clients-generate-cnpj-pdf"
+        onClick={onGenerateCnpjPdf}
+        disabled={generatingCnpjPdf}
+      >
+        {generatingCnpjPdf ? 'Gerando PDF...' : 'Gerar PDF clientes CNPJ'}
+      </PdfButton>
+      <AddButton type="button" data-testid="clients-add-button" onClick={onAddClient}>
+        + Adicionar Cliente
+      </AddButton>
+    </ToolbarActions>
   </Toolbar>
 );

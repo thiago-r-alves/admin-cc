@@ -8,12 +8,31 @@ import type { IClient, IPaginatedResponse } from '../interfaces';
 import Pagination from '../components/ui/Pagination';
 import { getCachedQuery, invalidateFrontendQueryCache, runCachedQuery } from '../services/queryCache';
 import { ClientToolbar } from '../features/clients/ClientToolbar';
+import { downloadClientsCnpjPdf } from '../utils/clientsCnpjPdf';
 
 import {
   Container,
   Header,
   Title,
 } from '../features/clients/client.styles';
+
+const parseResponseBody = async (response: Response): Promise<unknown> => {
+  const text = await response.text();
+  if (!text.trim()) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return { message: text.trim() };
+  }
+};
+
+const getResponseMessage = (body: unknown, fallback: string) => {
+  if (typeof body === 'object' && body !== null && 'message' in body) {
+    const message = body.message;
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  return fallback;
+};
 
 const ClientPage: React.FC = () => {
   const [clients, setClients] = useState<IClient[]>([]);
@@ -28,6 +47,7 @@ const ClientPage: React.FC = () => {
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmDeleteClientId, setConfirmDeleteClientId] = useState<string | null>(null);
+  const [generatingCnpjPdf, setGeneratingCnpjPdf] = useState(false);
   const apiUrl = import.meta.env.VITE_API_URL;
 
   const fetchClients = useCallback(async (signal?: AbortSignal) => {
@@ -45,8 +65,10 @@ const ClientPage: React.FC = () => {
     try {
       const data = await runCachedQuery(cacheKey, async () => {
         const response = await fetch(url, { signal, headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-        if (!response.ok) throw new Error('Erro ao carregar clientes');
-        const body = await response.json();
+        const body = await parseResponseBody(response);
+        if (!response.ok) {
+          throw new Error(getResponseMessage(body, `Erro ao carregar clientes (${response.status}).`));
+        }
         return Array.isArray(body)
           ? { items: body, page: 1, pageSize: body.length, totalItems: body.length, totalPages: 1 }
           : body as IPaginatedResponse<IClient>;
@@ -181,6 +203,38 @@ const ClientPage: React.FC = () => {
     setShowForm(true);
   };
 
+  const handleGenerateCnpjPdf = async () => {
+    setGeneratingCnpjPdf(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`${apiUrl}/clients`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      });
+      const body = await parseResponseBody(response);
+      if (!response.ok) {
+        throw new Error(getResponseMessage(body, `Não foi possível carregar os clientes para o PDF (${response.status}).`));
+      }
+      const paginatedBody = body as Partial<IPaginatedResponse<IClient>> | null;
+      const allClients = Array.isArray(body)
+        ? body as IClient[]
+        : Array.isArray(paginatedBody?.items)
+          ? paginatedBody.items as IClient[]
+          : [];
+      const clientsWithCnpj = allClients.filter((client) => String(client.cnpjCpf || '').trim());
+      if (!clientsWithCnpj.length) {
+        setFeedback({ tone: 'info', message: 'Nenhum cliente com CNPJ/CPF cadastrado foi encontrado.' });
+        return;
+      }
+      await downloadClientsCnpjPdf(clientsWithCnpj);
+      setFeedback({ tone: 'success', message: `PDF gerado com ${clientsWithCnpj.length} cliente(s).` });
+    } catch (error) {
+      console.error('Erro ao gerar PDF de clientes:', error);
+      setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível gerar o PDF de clientes.' });
+    } finally {
+      setGeneratingCnpjPdf(false);
+    }
+  };
+
   if (!hasLoadedInitially) return <LoadingScreen fullHeight={false} />;
 
   return (
@@ -199,6 +253,8 @@ const ClientPage: React.FC = () => {
           search={search}
           onSearchChange={setSearch}
           onAddClient={() => setShowForm(true)}
+          onGenerateCnpjPdf={() => void handleGenerateCnpjPdf()}
+          generatingCnpjPdf={generatingCnpjPdf}
         />
       )}
 
